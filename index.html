@@ -24,18 +24,22 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #cents{font-size:18px;font-style:italic;opacity:.85;margin-top:6px;min-height:24px;font-variant-numeric:tabular-nums}
 #lab{position:fixed;left:0;right:0;top:calc(37% + env(safe-area-inset-top));display:flex;justify-content:space-between;padding:0 7%;font-size:16px;line-height:20px;font-style:italic;opacity:.7;pointer-events:none}
 #ui{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(18px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
-.panel{background:rgba(8,14,36,.45);border:1px solid rgba(255,214,150,.18);border-radius:16px;padding:10px 12px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.panel{background:rgba(8,14,36,.45);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 12px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .row{display:flex;gap:10px;align-items:center}
 label{font-size:16px;white-space:nowrap}
-input[type=range]{flex:1;accent-color:#ffb24d;height:44px}
-button{font:inherit;font-weight:600;color:#fbf1df;background:rgba(255,255,255,.08);border:1px solid rgba(255,214,150,.22);border-radius:12px;min-height:46px;padding:0 14px;cursor:pointer;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-button:focus-visible{outline:2px solid #ffb24d;outline-offset:2px}
-#listen{background:rgba(255,178,77,.92);color:#2a1605;border:0;font-size:18px;min-height:50px}
-#listen.on{background:rgba(255,255,255,.08);color:#fbf1df;border:1px solid rgba(255,214,150,.22)}
+input[type=range]{flex:1;accent-color:#e8f1ff;height:44px}
+button{font:inherit;font-weight:600;color:#f4f8ff;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.26);border-radius:14px;min-height:46px;padding:0 14px;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.06),0 6px 18px rgba(2,6,20,.28);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);text-shadow:0 1px 6px rgba(3,6,20,.35);transition:background .25s,box-shadow .25s}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid rgba(235,244,255,.9);outline-offset:2px}
+#listen{flex:1;font-size:18px;min-height:50px;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.08))}
+#listen.on{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03))}
+#snd{width:50px;min-height:50px;padding:0;display:grid;place-items:center}
+#snd svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#snd.off{opacity:.6}
 #msg:empty{display:none}
 .strings{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .strings button{padding:0;font-size:21px}
-.strings button.on{background:rgba(255,178,77,.88);color:#2a1605}
+.strings button.on{background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.16));border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 18px rgba(200,225,255,.35)}
 .small{font-size:13px;font-style:italic;opacity:.65;text-align:center;margin:4px 0 0}
 #err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center}
 </style>
@@ -46,7 +50,7 @@ button:focus-visible{outline:2px solid #ffb24d;outline-offset:2px}
 <div id="lab"><span>low</span><span>high</span></div>
 <div id="ui">
 <p class="small" id="msg" role="status"></p>
-<button id="listen">Listen</button>
+<div class="row"><button id="listen">Listen</button><button id="snd" aria-label="In-tune sound on" aria-pressed="false"></button></div>
 <div class="strings" id="strings"></div>
 </div>
 <div id="err"></div>
@@ -114,17 +118,17 @@ for(let i=0;i<NN;i++){const z=18-Math.pow(Math.random(),1.6)*140,d=30-z,x=(Math.
 const nGeo=new THREE.BufferGeometry();nGeo.setAttribute("position",new THREE.BufferAttribute(nPos,3));nGeo.setAttribute("aSeed",new THREE.BufferAttribute(nSeed,1));
 const noctMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
   uniforms:{uTime:{value:0},uNight:{value:1},uPR:{value:renderer.getPixelRatio()}},
-  vertexShader:`attribute float aSeed;uniform float uTime,uPR;varying float vA;
-    void main(){vec3 p=position;float s=aSeed;
+  vertexShader:`attribute float aSeed;uniform float uTime,uPR;varying float vA;varying vec3 vC;
+    void main(){vec3 p=position;float s=aSeed;vC=fract(s*13.73)<.35?vec3(.45,1.7,.4):vec3(.15,.62,1.45);
       p.x+=sin(uTime*.13+s*6.283)*1.6;p.z+=cos(uTime*.11+s*9.1)*1.6;p.y+=sin(uTime*.55+s*21.)*.18;
       vec4 mv=modelViewMatrix*vec4(p,1.);
       float tw=.5+.5*sin(uTime*(.5+s*1.4)+s*40.);vA=.25+.75*tw*tw;
       gl_PointSize=clamp(150./-mv.z,1.6,11.)*(.6+.8*fract(s*7.31))*uPR;
       gl_Position=projectionMatrix*mv;}`,
-  fragmentShader:`uniform float uNight;varying float vA;
+  fragmentShader:`uniform float uNight;varying float vA;varying vec3 vC;
     void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
       float g=pow(1.-r,2.2)+.6*pow(1.-r,8.);
-      gl_FragColor=vec4(vec3(.15,.62,1.45)*g*vA*uNight,1.);}`});
+      gl_FragColor=vec4(vC*g*vA*uNight,1.);}`});
 const noct=new THREE.Points(nGeo,noctMat);noct.frustumCulled=false;scene.add(noct);
 
 // halo
@@ -276,7 +280,14 @@ function chimeWav(){
   return URL.createObjectURL(new Blob([b],{type:"audio/wav"}));
 }
 const hitPlayer=new Audio();hitPlayer.setAttribute("playsinline","");hitPlayer.volume=1;
+let hitSound=true;try{hitSound=localStorage.getItem("tz-hit-sound")!=="off"}catch(_){}
+const ICON_ON='<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+ICON_OFF='<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+function drawSnd(){const b=$("snd");b.innerHTML=hitSound?ICON_ON:ICON_OFF;b.classList.toggle("off",!hitSound);b.setAttribute("aria-label",hitSound?"In-tune sound on":"In-tune sound off");b.setAttribute("aria-pressed",String(!hitSound))}
+$("snd").addEventListener("click",()=>{hitSound=!hitSound;try{localStorage.setItem("tz-hit-sound",hitSound?"on":"off")}catch(_){}if(!hitSound){hitPlayer.pause()}drawSnd()});
+drawSnd();
 function playHit(){
+  if(!hitSound)return;
   try{hitPlayer.src=chimeUrl||(chimeUrl=chimeWav());hitPlayer.currentTime=0;muteUntil=performance.now()+1500;hitPlayer.play().catch(()=>{})}catch(_){}
 }
 const player=new Audio();player.setAttribute("playsinline","");player.volume=1;
