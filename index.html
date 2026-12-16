@@ -104,7 +104,7 @@ const mMat=new THREE.MeshStandardMaterial({color:0x0c1226,roughness:.95});
 function cloudTex(){const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");for(let i=0;i<28;i++){const px=40+Math.random()*176,py=110+Math.random()*50-Math.abs(px-128)*.15,r=26+Math.random()*44,g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.beginPath();x.arc(px,py,r,0,7);x.fill()}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
 const clouds=[],ct=cloudTex();
 [[-700,260,-2400,1300],[500,330,-2800,1600],[-150,420,-3200,1900],[900,200,-2200,1100],[-1100,360,-3000,1500]].forEach(([x,y,z,s])=>{const m=new THREE.SpriteMaterial({map:ct,transparent:true,depthWrite:false,opacity:.75});const sp=new THREE.Sprite(m);sp.position.set(x,y,z);sp.scale.set(s,s*.45,1);scene.add(sp);clouds.push(sp)});
-const cNight=new THREE.Color(0x1c2748),cDawn=new THREE.Color(0xffa866),cDay=new THREE.Color(0xd9e4f0),tmpC=new THREE.Color();
+const tmpW=new THREE.Color();const cNight=new THREE.Color(0x1c2748),cDawn=new THREE.Color(0xffa866),cDay=new THREE.Color(0x8fb0dc),tmpC=new THREE.Color();
 
 // halo
 const HR=7.2,ARC=THREE.MathUtils.degToRad(130),start=Math.PI/2-ARC/2;
@@ -181,7 +181,7 @@ addEventListener("resize",resize);resize();
 let cents=-30,live=true,isDay=false,inSince=0,burst=0;
 const cur={el:-4,az:180,exp:.3,c:0,day:0,orb:angOf(-30),mie:.005,ray:3,tur:4};
 function feed(v,isLive=true){cents=v;live=isLive;const now=performance.now();
-  if(live&&Math.abs(v)<5){if(!inSince)inSince=now;if(!isDay&&now-inSince>180){isDay=true;burst=1;document.body.classList.add("hit")}}
+  if(live&&Math.abs(v)<5){if(!inSince)inSince=now;if(!isDay&&now-inSince>180){isDay=true;burst=1;document.body.classList.add("hit");if(typeof playHit==="function")playHit()}}
   else{inSince=0;if(!live||Math.abs(v)>9){document.body.classList.remove("hit");isDay=false}}
   $("cents").textContent=!live?(stream?"pluck a string":"tap Listen"):isDay?"in tune":`${v>0?"+":""}${Math.round(v)} cents`}
 
@@ -189,26 +189,26 @@ const clock=new THREE.Clock();
 function frame(){
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,k=1-Math.pow(.03,dt);
   const c=live?Math.max(0,1-Math.abs(cents)/40):0;
-  const tg={el:isDay?16:-4+c*4.6,az:isDay?208:180-Math.max(-1,Math.min(1,cents/40))*26,exp:isDay?.24:.3+c*.05,c,day:isDay?1:0,orb:angOf(live?cents:0),mie:isDay?.001:.005,ray:isDay?2.6:3,tur:isDay?1.4:4};
+  const tg={el:isDay?16:-4+c*4.6,az:isDay?208:180-Math.max(-1,Math.min(1,cents/40))*26,exp:isDay?.19:.3+c*.05,c,day:isDay?1:0,orb:angOf(live?cents:0),mie:isDay?.0006:.005,ray:isDay?3.8:3,tur:isDay?.9:4};
   for(const n in tg)cur[n]+=(tg[n]-cur[n])*(n==="orb"?1-Math.pow(.0005,dt):k);
   sunV.setFromSphericalCoords(1,THREE.MathUtils.degToRad(90-cur.el),THREE.MathUtils.degToRad(cur.az));
   U.sunPosition.value.copy(sunV);W.sunDirection.value.copy(sunV).normalize();
   U.mieCoefficient.value=cur.mie;U.rayleigh.value=cur.ray;U.turbidity.value=cur.tur;
-  W.sunColor.value.setRGB(1,.62,.32).multiplyScalar(Math.max(.05,cur.c*.8*(1-cur.day)+cur.day*.2));
+  W.sunColor.value.setRGB(1,.62,.32).multiplyScalar(Math.max(.05,cur.c*.8*(1-cur.day)+cur.day*.12));W.waterColor.value.setRGB(.024,.082,.18).lerp(tmpW.setRGB(.03,.16,.36),cur.day);
   W.time.value+=dt*.45;
   sunLight.position.copy(sunV).multiplyScalar(100);sunLight.intensity=Math.max(0,cur.el+1)*.35;
   renderer.toneMappingExposure=cur.exp;
   starMat.opacity=THREE.MathUtils.clamp(1-(cur.el+4)/4,0,1);
   const glow=Math.min(1,cur.c*.8+cur.day);
   tmpC.copy(cNight).lerp(cDawn,Math.min(1,cur.c*1.1)*(1-cur.day)).lerp(cDay,cur.day);
-  clouds.forEach((s,i)=>{s.material.color.copy(tmpC);s.material.opacity=(.55+glow*.3)*(1-cur.day*(i<2?.45:.95));s.position.x+=Math.sin(t*.05+i)*.08});
+  clouds.forEach((s,i)=>{s.material.color.copy(tmpC);s.material.opacity=(.55+glow*.3)*(1-cur.day*(i<2?.6:.97));s.position.x+=Math.sin(t*.05+i)*.08});
   updateEnv(cur.el,cur.az);
   orb.position.set(Math.cos(cur.orb)*HR,Math.sin(cur.orb)*HR,.18);
   orbGlow.scale.setScalar(2.4+cur.c*1.2+Math.sin(t*3)*.1);
-  goldMat.emissiveIntensity=.1+cur.c*.35*(1-cur.day)+cur.day*.2;
-  litMat.opacity=Math.max(cur.day*.3,cur.c*.18);
-  bloom.strength=.5+cur.c*.15-cur.day*.15;
-  orbGlow.material.opacity=1-cur.day*.4;
+  goldMat.emissiveIntensity=.1+cur.c*.35*(1-cur.day)+cur.day*.12;
+  litMat.opacity=Math.max(cur.day*.18,cur.c*.18);
+  bloom.strength=.5+cur.c*.15-cur.day*.28;
+  orbGlow.material.opacity=1-cur.day*.55;
   updateDolphins(dt);
   if(burst>0){burst=Math.max(0,burst-dt*.7);ring.scale.setScalar(1+(1-burst)*11);ringMat.opacity=burst*.35}else ringMat.opacity=0;
   haloG.position.y=10.5+Math.sin(t*.8)*.08;
@@ -225,10 +225,39 @@ function wav(f){
   const sr=44100,len=sr*3,b=new ArrayBuffer(44+len*2),v=new DataView(b);
   const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,"RIFF");v.setUint32(4,36+len*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,len*2,true);
-  for(let i=0;i<len;i++){const t=i/sr,env=Math.min(1,t*60)*Math.exp(-t*1.1);let s=0;for(let h=1;h<=5;h++)s+=Math.sin(2*Math.PI*f*h*t)/(h*h);v.setInt16(44+i*2,Math.max(-1,Math.min(1,s*.55*env))*32767,true)}
+  const raw=new Float32Array(len);let pk=0;
+  for(let i=0;i<len;i++){const t=i/sr,env=Math.min(1,t*80)*(.35+.65*Math.exp(-t*.9));let s=0;for(let h=1;h<=10;h++){const fh=f*h;if(fh>9000)break;s+=Math.sin(2*Math.PI*fh*t)*(h<4?1/h:1.6/(h*h))*Math.exp(-t*h*.25)}raw[i]=Math.tanh(2.4*s)*env;pk=Math.max(pk,Math.abs(raw[i]))}
+  for(let i=0;i<len;i++){const fade=Math.min(1,(len-i)/(sr*.08));v.setInt16(44+i*2,raw[i]/pk*.98*fade*32767,true)}
   return URL.createObjectURL(new Blob([b],{type:"audio/wav"}));
 }
-const player=new Audio();player.setAttribute("playsinline","");
+
+// in-tune sound: about 1.2 s of soft water, a few bird chirps and a tiny halo chime, made here so it works offline
+let chimeUrl,muteUntil=0;
+function chimeWav(){
+  const sr=44100,len=Math.floor(sr*1.25),o=new Float32Array(len);
+  // water: brown noise with a slow wash, plus a few droplets
+  let br=0,lp=0;
+  for(let i=0;i<len;i++){const t=i/sr;br=(br+(Math.random()*2-1)*.02)*.995;lp+=(br-lp)*.25;
+    const wash=Math.sin(Math.PI*Math.min(1,t/1.2))**1.5*(.75+.25*Math.sin(t*9));o[i]+=lp*2.0*wash}
+  [[.12,700],[.38,950],[.61,820],[.88,1100]].forEach(([t0,f0])=>{const n=Math.floor(sr*.06),s0=Math.floor(t0*sr);let ph=0;
+    for(let j=0;j<n&&s0+j<len;j++){const u=j/n;ph+=2*Math.PI*f0*(1+u*1.2)/sr;o[s0+j]+=Math.sin(ph)*Math.exp(-u*6)*.12}});
+  // birds: quick warbling whistles
+  [[.18,3300,.09],[.3,3900,.07],[.52,3500,.11],[.66,4200,.06],[.8,3700,.08]].forEach(([t0,f0,d])=>{const n=Math.floor(sr*d),s0=Math.floor(t0*sr);let ph=0;
+    for(let j=0;j<n&&s0+j<len;j++){const u=j/n,f=f0*(1+.18*Math.sin(Math.PI*u))+260*Math.sin(2*Math.PI*38*j/sr);ph+=2*Math.PI*f/sr;o[s0+j]+=Math.sin(ph)*Math.sin(Math.PI*u)**2*.16}});
+  // halo chime: two soft bell tones at the start
+  [[1568,0,.2],[2349.3,.07,.13]].forEach(([f,t0,a])=>{const s0=Math.floor(t0*sr);
+    for(let j=0;s0+j<len;j++){const t=j/sr,e=Math.min(1,t*300)*Math.exp(-t*3.2);o[s0+j]+=a*e*(Math.sin(2*Math.PI*f*t)+.3*Math.sin(2*Math.PI*f*2.76*t)*Math.exp(-t*6))}});
+  let pk=0;for(let i=0;i<len;i++)pk=Math.max(pk,Math.abs(o[i]));
+  const b=new ArrayBuffer(44+len*2),v=new DataView(b),w=(q,s)=>{for(let i=0;i<s.length;i++)v.setUint8(q+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+len*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++){const fade=Math.min(1,(len-i)/(sr*.15));v.setInt16(44+i*2,o[i]/pk*.85*fade*32767,true)}
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}));
+}
+const hitPlayer=new Audio();hitPlayer.setAttribute("playsinline","");hitPlayer.volume=1;
+function playHit(){
+  try{hitPlayer.src=chimeUrl||(chimeUrl=chimeWav());hitPlayer.currentTime=0;muteUntil=performance.now()+1500;hitPlayer.play().catch(()=>{})}catch(_){}
+}
+const player=new Audio();player.setAttribute("playsinline","");player.volume=1;
 let playing=-1;
 $("strings").innerHTML=S.map((s,i)=>`<button data-i="${i}" aria-label="Play ${s[0]}${s[1]}">${s[0]}</button>`).join("");
 function stopTone(){player.pause();playing=-1;document.querySelectorAll(".strings button").forEach(b=>b.classList.remove("on"))}
@@ -256,7 +285,8 @@ function yin(b,sr){
 }
 function tick(){
   an.getFloatTimeDomainData(buf);
-  const f=yin(buf,actx.sampleRate),now=performance.now();
+  const now=performance.now();if(now<muteUntil){lastHeard=now;hist=[];return}
+  const f=yin(buf,actx.sampleRate);
   if(f>60&&f<1100){
     hist.push(f);if(hist.length>5)hist.shift();
     const m=12*Math.log2([...hist].sort((a,b)=>a-b)[hist.length>>1]/440)+69,r=Math.round(m);
@@ -270,6 +300,7 @@ $("listen").addEventListener("click",async()=>{
   if(!navigator.mediaDevices?.getUserMedia){msg("This browser offers no microphone.");return}
   try{
     stopTone();
+    try{chimeUrl=chimeUrl||chimeWav();hitPlayer.src=chimeUrl;hitPlayer.muted=true;hitPlayer.play().then(()=>{hitPlayer.pause();hitPlayer.currentTime=0;hitPlayer.muted=false}).catch(()=>{hitPlayer.muted=false})}catch(_){hitPlayer.muted=false}
     try{if(navigator.audioSession)navigator.audioSession.type="play-and-record"}catch(_){}
     actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});

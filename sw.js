@@ -1,6 +1,6 @@
 // Saves the tuner on the phone so it opens offline.
 // Change VERSION when you update any file, so phones fetch the new copy.
-const VERSION = "tuner-v4";
+const VERSION = "tuner-v5";
 const FILES = ["./", "index.html", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
