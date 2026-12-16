@@ -342,7 +342,14 @@ $("listen").addEventListener("click",async()=>{
   }catch(err){stream=null;msg(`Microphone blocked (${err.name||"error"}). Allow it in Settings, Safari, Microphone.`)}
 });
 feed(0,false);
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+  const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadSW&&!reloaded&&!stream){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
+    reg.update().catch(()=>{});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")reg.update().catch(()=>{})});
+  }).catch(()=>{});
+}
 </script>
 <script>setTimeout(()=>{if(!window.__ok){const e=document.getElementById("err");e.style.display="grid";e.textContent="The 3D scene did not load. Check the connection and reopen."}},12000);</script>
 </body>
